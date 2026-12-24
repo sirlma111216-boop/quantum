@@ -176,16 +176,18 @@ dialog.wall{width:min(94vw,1400px)}
 .slitScene{color:#56edff;background:linear-gradient(#0c1a41,#061230);border-radius:16px;overflow:hidden;width:100%}
 .slitScene>svg{width:100%;display:block;max-height:min(34vh,calc(100dvh - 510px));min-height:195px}
 .slits.measured:not(.comparing) .slitScene{color:#ffdb64}
-.slitScene [data-plane]{fill:currentColor}
+.slitScene [data-plane]{stroke:currentColor}
 .slits:not(.measured) [data-sensor],.slits.measured [data-waves],.slits.comparing [data-lab=switch]{display:none}
-.slitReadout{padding:.45em 1em;background:#182e59;border-top:1px solid #354f85;font-weight:800}
+.slitReadout{position:relative;padding:.45em 1em;background:#182e59;border-top:1px solid #354f85;font-weight:800;font-variant-numeric:tabular-nums}
+.slitProgress{position:absolute;inset:auto 0 0;height:3px;background:linear-gradient(90deg,#57efff,#ffde73);transform-origin:left;transform:scaleX(0)}
+.slits .labBtn.running{background:linear-gradient(#ffe68d,#ffc956);color:#2f2102;border-color:#fff0a7}
 .slitReadout strong,.comparing .slitReadout{color:#fff}
 .slits .labActions{display:grid;grid-template-columns:1.34fr 1fr 1fr .76fr;gap:7px}
 .slits.comparing .labActions{grid-template-columns:repeat(3,1fr)}
 .slits .labBtn{font-size:1em;min-height:44px;padding:.45em .25em}
 .slits .slitTip{color:#c7dbff;font-size:.93em;text-wrap:balance;line-height:1.45;min-height:2.9em;display:grid;align-content:center}
-.lastHit{animation:hit-flash 1.1s ease-out}
-@keyframes hit-flash{0%,20%{r:7px;fill:white;filter:drop-shadow(0 0 5px currentColor)}}
+.lastHit{fill:none;stroke-width:1.6;animation:hit-flash .5s ease-out forwards}
+@keyframes hit-flash{from{r:3px;opacity:1}to{r:10px;opacity:0}}
 @media(min-width:901px){
  #stage[data-step="7"]{padding-block:7px}
  .lab.slits{padding-block:12px;gap:8px}

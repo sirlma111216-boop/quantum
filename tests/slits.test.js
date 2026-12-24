@@ -1,6 +1,20 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {detection} from '../public/slits.js'
+import {detection,shotTimeline} from '../public/slits.js'
+
+test('the first few arrivals are slow, then each electron arrives in order',()=>{
+ const shots=shotTimeline(500)
+ assert.equal(shots.length,500)
+ assert.equal(shots[0].start,0)
+ assert.ok(shots[0].end>500)
+ for(let i=1;i<shots.length;i++){
+  assert.ok(shots[i].start>=shots[i-1].end)
+  assert.ok(shots[i].end>shots[i].start)
+  assert.ok(shots[i].end-shots[i-1].end>=19)
+ }
+ assert.ok(shots[499].end>10000&&shots[499].end<15000)
+ assert.equal(shotTimeline(1).length,1)
+})
 
 test('path recording removes the fringe pattern but retains individual hits',()=>{
  let seed=1395

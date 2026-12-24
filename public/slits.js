@@ -17,6 +17,19 @@ export function detection(measure,random=Math.random){
  }
  return {x:(x+214)/428,y:random(),side:measure?side:null}
 }
+// Each shot has a distinct departure and arrival. Speed up the playback
+// after the first few electrons without changing the detector distribution.
+export function shotTimeline(size){
+ let start=0
+ return Array.from({length:size},(_,i)=>{
+  const interval=20+650*.7**i+60*.945**i
+  const end=start+interval*.97
+  const shot={start,end}
+  start+=interval
+  return shot
+ })
+}
+
 function caption(x,n,text){
  return `<g transform="translate(${x} 26)" font-size="21" font-weight="800">
   <circle cx="-51" cy="-1" r="13" fill="#284881" stroke="#70dcff"/>
@@ -69,7 +82,10 @@ function equipment(){
    <path d="M149 -10q6 10 0 20"/><path d="M169 -16q9 16 0 32" opacity=".78"/>
    <path d="M189 -22q12 22 0 44" opacity=".55"/>
   </g>
-  <circle data-emission r="5" fill="white" opacity="0"/>
+  <g data-emission opacity="0">
+   <path d="M131 0H208" stroke="#8cffff" stroke-width="4" stroke-linecap="round" opacity="0"/>
+   <g><circle r="11" fill="url(#source)"/><circle r="4" fill="#fff"/></g>
+  </g>
  </g>
  <g transform="matrix(1 -.28 0 1 211 84)">
   <rect x="7" y="4" width="114" height="162" rx="5" fill="#363170" stroke="#8177dc"/>
@@ -118,8 +134,8 @@ export function mountSlits(el){
   <div class="slitScene">
    <svg viewBox="0 0 600 306" role="img" aria-label="왼쪽 전자총, 가운데 세로로 두 틈이 난 판, 오른쪽 작은 점이 쌓이는 스크린">
     <defs>
-     <g id="unmarked" fill="#56edff"></g>
-     <g id="marked" fill="#ffdb64"></g>
+     <g id="unmarked" stroke="#56edff"></g>
+     <g id="marked" stroke="#ffdb64"></g>
     </defs>
     <g data-device>${equipment()}</g>
     <g data-detail visibility="hidden">
@@ -139,7 +155,7 @@ export function mountSlits(el){
      </g>
     </g>
    </svg>
-   <div class="slitReadout" role="status"><span></span><strong></strong></div>
+   <div class="slitReadout"><span></span><strong></strong><i class="slitProgress" aria-hidden="true"></i></div>
   </div>
   <div class="labActions">
    <button class="labBtn" data-lab="switch">경로 측정 켜기</button>
@@ -147,7 +163,7 @@ export function mountSlits(el){
    <button class="labBtn" data-lab="many">500개 추가</button>
    <button class="labBtn" data-lab="clear">초기화</button>
   </div>
-  <small class="slitTip"></small>`
+  <small class="slitTip" role="status"></small>`
  const get=sel=>el.querySelector(sel)
  const btn=name=>get('[data-lab="'+name+'"]')
  const svg=get('svg[role=img]'),device=get('[data-device]'),detail=get('[data-detail]')
@@ -156,16 +172,29 @@ export function mountSlits(el){
  const screens=[get('#unmarked'),get('#marked')]
  const front=get('[data-front]')
  const views=['apparatus','zoom','compare']
- let measure=false,view='apparatus',count=0,active=null
- function update(){
-  const comparison=view==='compare'
-  get('.slitReadout span').textContent=comparison?'전자 수가 같을 때':'경로 측정 '+(measure?'켜짐':'꺼짐')
-  get('.slitReadout strong').textContent=(comparison?'각각 ':'')+'점 '+count+'개'
+ const readout=get('.slitReadout strong'),progress=get('.slitProgress')
+ const beam=get('[data-emission]'),waves=get('[data-waves]')
+ const electron=beam.querySelector('g'),streak=beam.querySelector('path')
+ const sensors=[...el.querySelectorAll('[data-sensor] circle')]
+ const paths=[...screens,...plane.children]
+ let measure=false,view='apparatus',count=0,run=null,frame=0
+ function report(){
+  readout.textContent=(view==='compare'?'각각 ':'')+'점 '+count+'개'
   get('[data-verdict]').setAttribute('opacity',count>=500?1:0)
+  progress.style.transform='scaleX('+(run?run.done/run.shots.length:0)+')'
+ }
+ function update(){
+  const comparison=view==='compare',batch=run?.shots.length>1
+  get('.slitReadout span').textContent=comparison?'전자 수가 같을 때':'경로 측정 '+(measure?'켜짐':'꺼짐')
+  report()
   btn('switch').textContent=measure?'경로 측정 끄기':'경로 측정 켜기'
-  btn('one').disabled=btn('many').disabled=!!active||count>=limit
-  btn('many').textContent=Math.min(500,limit-count||500)+'개 추가'
-  tip.textContent=count===limit?'점 3,000개가 쌓였어요. 초기화하면 다시 보낼 수 있어요.':
+  btn('one').disabled=!!run||count>=limit
+  btn('many').disabled=run?!batch:count>=limit
+  btn('many').textContent=batch?(run.paused?'계속 발사':'일시정지'):Math.min(500,limit-count||500)+'개 추가'
+  btn('many').classList.toggle('running',batch)
+  tip.textContent=batch?(run.paused?'잠시 멈췄어요. 지금까지 쌓인 점을 다른 화면에서도 살펴보세요.':
+    comparison?'두 실험에서 전자를 한 개씩 보내고 있어요. 어느 쪽에서 줄무늬가 나타날까요?':'처음 몇 발은 천천히, 그다음은 빠르게 보여 줘요. 점이 쌓이는 모습을 살펴보세요.'):
+    count===limit?'점 3,000개가 쌓였어요. 초기화하면 다시 보낼 수 있어요.':
     comparison?(count<500?'양쪽 모두 한 번에 점 하나가 찍혀요. 500개를 더 보내 보세요.':'양쪽 모두 한 번에 점 하나가 찍혀요. 어느 틈을 지났는지 기록한 오른쪽에서만 간섭무늬가 사라져요.'):
     view==='zoom'?(measure?'경로를 기록하면 두 틈에서 온 점들이 줄무늬 없이 겹쳐요.':'한 점씩 쌓일수록 파동의 성질인 간섭무늬가 뚜렷해져요.'):
     measure?'노란 감지기가 어느 틈을 지났는지 기록해요. 사람이 볼 필요는 없어요.':
@@ -184,21 +213,28 @@ export function mountSlits(el){
   })
   update()
  }
- function add(n,shot){
-  const small=['',''],large=['','']
-  const accent=shot&&!reduced.matches?' class="lastHit"':''
-  for(let i=0;i<n;i++){
-   const hits=shot||[detection(false),detection(true)]
-   for(const [j,{x,y}] of hits.entries()){
-    large[j]+='<circle cx="'+(28+x*544).toFixed(2)+'" cy="'+(33+y*240).toFixed(2)+'" r="2.3"'+accent+'/>'
-    small[j]+='<circle cx="'+(10+x*118).toFixed(2)+'" cy="'+(10+y*145).toFixed(2)+'" r="1.25"'+accent+'/>'
+ // Keep the detector lightweight on phones. Round path ends form dots,
+ // with only the last block of 64 positions changing on each arrival.
+ function record(hits,accent){
+  paths.forEach((group,i)=>{
+   const small=i>=2,{x,y}=hits[i%2]
+   const cx=((small?10:28)+x*(small?118:544)).toFixed(2)
+   const cy=((small?10:33)+y*(small?145:240)).toFixed(2)
+   if(count%64===0){
+    group.insertAdjacentHTML('beforeend','<path fill="none" stroke-linecap="round" stroke-width="'+(small?2.5:4.6)+'" d=""/>')
    }
-  }
-  screens.forEach((screen,i)=>{
-   screen.insertAdjacentHTML('beforeend',large[i])
-   plane.children[i].insertAdjacentHTML('beforeend',small[i])
+   const block=group.lastElementChild
+   block.setAttribute('d',block.getAttribute('d')+'M'+cx+' '+cy+'h.01')
+   if(accent){
+    const ring=document.createElementNS(svg.namespaceURI,'circle')
+    ring.setAttribute('cx',cx)
+    ring.setAttribute('cy',cy)
+    ring.setAttribute('class','lastHit')
+    group.prepend(ring)
+    ring.addEventListener('animationend',()=>ring.remove(),{once:true})
+   }
   })
-  count+=n
+  count++
  }
  function showMeasurement(){
   el.classList.toggle('measured',measure)
@@ -209,52 +245,88 @@ export function mountSlits(el){
   })
   update()
  }
- function reset(n){
-  active?.cancel()
-  active=null
+ function clearFlight(){
+  beam.setAttribute('opacity',0)
+  waves.style.opacity=''
+  for(const sensor of sensors)sensor.setAttribute('r',4)
+ }
+ function reset(){
+  cancelAnimationFrame(frame)
+  run=null
+  clearFlight()
   count=0
-  for(const group of [...screens,...plane.children])group.replaceChildren()
-  if(n)add(n)
+  for(const group of paths)group.replaceChildren()
   update()
  }
- function fire(){
-  const outcome=[detection(false),detection(true)]
-  if(reduced.matches||view!=='apparatus'){add(1,outcome);update();return}
-  const effects=[]
-  const animate=(node,keys,duration,delay=0)=>{
-   effects.push(node.animate(keys,{duration,delay,easing:'linear'}))
+ function drawFlight(){
+  // Show the incoming beam only up to the plate. A definite slit is
+  // indicated only in the measured experiment, never in the other one.
+  const {start,end,hits}=run.shots[run.done]
+  const duration=end-start,t=Math.max(0,(run.time-start)/duration)
+  // At high playback speeds a 20 ms flash would flicker. Blend the
+  // fast-moving marker into a steady exposure of the incoming beam.
+  const fast=Math.max(0,Math.min(1,(180-duration)/130))
+  beam.setAttribute('opacity',1)
+  streak.setAttribute('opacity',fast*.76)
+  electron.setAttribute('opacity',t<.48?1-fast:0)
+  electron.setAttribute('transform','translate('+(128+81*Math.min(t/.48,1))+')')
+  const intensity=t<.48?0:Math.sin(Math.PI*(t-.48)/.52)
+  waves.style.opacity=.58+.42*(intensity*(1-fast)+fast)
+  const side=hits[1].side===-1?0:1
+  sensors.forEach((sensor,i)=>{
+   const pulse=i===side?intensity*(1-fast):0
+   sensor.setAttribute('r',4+4*pulse+fast)
+  })
+ }
+ function advance(now){
+  if(!el.isConnected||!run||run.paused)return
+  // Cap elapsed time so a background tab cannot skip the whole experiment.
+  if(run.last!==null)run.time+=Math.min(55,now-run.last)
+  run.last=now
+  const before=run.done
+  while(run.done<run.shots.length&&run.shots[run.done].end<=run.time){
+   const shot=run.shots[run.done++]
+   record(shot.hits,!reduced.matches&&(run.done<=6||run.done===run.shots.length))
   }
-  animate(get('[data-emission]'),[
-   {transform:'translateX(127px)',opacity:0},
-   {opacity:1,offset:.16},{opacity:1,offset:.9},
-   {transform:'translateX(208px)',opacity:0}
-  ],390)
-  const flash=[{opacity:.6},{opacity:1},{opacity:.6}]
-  if(measure){
-   const sensor=get('[data-sensor="'+(outcome[1].side===-1?0:1)+'"] circle')
-   animate(sensor,[{r:'4px',fill:'#ffda6a'},{r:'9px',fill:'#fff'},{r:'4px',fill:'#ffda6a'}],420,345)
-  }else{
-   for(const slot of el.querySelectorAll('[data-slot-light]'))animate(slot,flash,300,324)
-   animate(get('[data-waves]'),[{opacity:.4},{opacity:1},{opacity:.45}],515,390)
+  if(run.done===run.shots.length){
+   run=null
+   clearFlight()
+   update()
+   return
   }
-  active={cancel(){effects.forEach(effect=>effect.cancel())}}
-  const shot=active
+  if(before!==run.done)report()
+  if(!reduced.matches)drawFlight()
+  frame=requestAnimationFrame(advance)
+ }
+ function start(size){
+  const shots=shotTimeline(size)
+  for(const shot of shots)shot.hits=[detection(false),detection(true)]
+  if(size===1&&(reduced.matches||view!=='apparatus')){
+   record(shots[0].hits,!reduced.matches)
+   update()
+   return
+  }
+  run={shots,done:0,time:0,last:null,paused:false}
   update()
-  Promise.all(effects.map(effect=>effect.finished)).then(()=>{
-   if(active!==shot||!el.isConnected)return
-   active=null;add(1,outcome);update()
-  },()=>{})
+  frame=requestAnimationFrame(advance)
+ }
+ function pause(){
+  run.paused=!run.paused
+  run.last=null
+  if(run.paused)cancelAnimationFrame(frame)
+  else frame=requestAnimationFrame(advance)
+  update()
  }
  el.onclick=e=>{
   const action=e.target.closest('[data-lab]')?.dataset.lab
   if(views.includes(action))setView(action)
-  else if(action==='switch'){active?.cancel();active=null;measure=!measure;showMeasurement()}
-  else if(action==='clear')reset(0)
-  else if(!active&&count<limit){
-   if(action==='one')fire()
-   if(action==='many'){add(Math.min(500,limit-count));update()}
+  else if(action==='switch'){measure=!measure;showMeasurement()}
+  else if(action==='clear')reset()
+  else if(action==='many'&&run)pause()
+  else if(!run&&count<limit){
+   if(action==='one')start(1)
+   if(action==='many')start(Math.min(500,limit-count))
   }
  }
  showMeasurement()
- reset(500)
 }
