@@ -27,9 +27,9 @@ const mascot='<img class="mascot" src="/game/art/guide.webp" alt="퀀텀">'
 let role='',step=0,live=null,classStep=0,following=true,rev=-1,notes=[],online=0,teacher=false,solo=[],ready=false
 let color=0,nickname='',draft='',paused=false,timer,connecting=false,gameOpen=false
 let number=0,answers=[]
-let experiment=null,slitLab=null
-function syncSlits(){
- if(step===7&&classStep===7&&experiment&&(role==='teacher'||following))slitLab?.sync(experiment)
+let experiment=null,currentLab=null
+function syncLab(){
+ if(step===classStep&&experiment&&(role==='teacher'||following))currentLab?.sync(experiment)
 }
 function say(t){
  $('#toast').textContent=t;$('#toast').classList.add('show')
@@ -42,7 +42,7 @@ function pop(body,cls=''){
  if(!modal.open)modal.showModal()
 }
 function reset(){
- experiment=null;slitLab=null
+ experiment=null;currentLab=null
  notes=[];solo=[];color=0;nickname='';draft='';paused=false;answers=[];number=0
  step=0;classStep=0;rev=-1;following=true;ready=false;gameOpen=false;online=0;teacher=false
 }
@@ -88,11 +88,11 @@ function receive(v){
   role=v.host?'teacher':'student';ready=true;connecting=false
   const session=live.session
   if(first){following=session.follow??true;step=session.at??v.step;rev=session.rev??-1}
-  notes=v.notes;classStep=v.step;experiment=v.slits
+  notes=v.notes;classStep=v.step;experiment=v.step===7?v.slits:v.lab
   if(rev!==v.rev&&(role==='teacher'||following)){step=v.step;if(step>=8)following=false}
   rev=v.rev
   if(first||!$('#stage')||Number($('#stage').dataset.step)!==step)render()
-  else{updateHeader();paintNotes();syncSlits()}
+  else{updateHeader();paintNotes();syncLab()}
  }else if(v.type==='presence'){
   online=v.count;teacher=v.teacher;updateHeader()
  }else if(v.type==='step'){
@@ -104,11 +104,11 @@ function receive(v){
    if(!following)say('이제 각자 원하는 단계로 이동할 수 있어요.')
   }else if(role==='teacher'&&step!==v.step)go(v.step,false)
   else updateHeader()
- }else if(v.type==='slits'){
-  if(v.rev!==rev||classStep!==7)return
-  experiment=v.slits
-  if(role==='student'&&following&&step!==7&&v.action==='many')go(7,false)
-  else syncSlits()
+ }else if(v.type==='slits'||v.type==='lab'){
+  if(v.rev!==rev||v.type!==(classStep===7?'slits':'lab'))return
+  experiment=v.type==='slits'?v.slits:v.lab
+  if(role==='student'&&following&&step!==classStep&&['one','many','shift'].includes(v.action))go(classStep,false)
+  else syncLab()
  }else if(v.type==='notes'){
   notes=v.notes;paintNotes();if(modal.open&&modal.classList.contains('wall'))allNotes()
  }else if(v.type==='posted'){posted()}
@@ -147,7 +147,7 @@ function go(n,publish=true){
  step=n;gameOpen=false;close();render()
 }
 function render(){
- slitLab=null
+ currentLab=null
  clearTimeout(timer);$('#toast').classList.remove('show')
  document.body.className='lesson'
  app.innerHTML='<div class="shell"><header><div class="group">'+icon('leave','첫 화면','home')+'<div id="status"></div></div><div class="group">'+btn('movies',ic('film')+'<span>탐구 영상</span>')+icon('resources','수업 안내와 자료','book')+fullscreen+(role==='teacher'?btn('end','수업 종료','exit'):'')+'</div></header>'+
@@ -174,11 +174,12 @@ function concept(){
  '<div class="ask">'+mascot+'<div>'+q+'</div></div></article>'+
  (lobby?invite():'<aside class="lab '+(!step?'poster':'')+'"></aside>')+'</section>'
  if(!lobby){
-  slitLab=mountLab(step,$('.lab'),{
-   send:role==='teacher'?action=>transmit({type:'slits',action}):null,
+  const at=step
+  currentLab=mountLab(at,$('.lab'),{
+   send:role==='teacher'?(action,value)=>transmit({type:at===7?'slits':'lab',step:at,action,value}):null,
    now:()=>live.now()
   })
-  syncSlits()
+  syncLab()
  }
 }
 function game(){
@@ -297,7 +298,7 @@ function act(a){
   pause:()=>{paused=!paused;$('.board').classList.toggle('paused',paused);$('[data-act="pause"]').innerHTML=paused?ic('play')+'움직이기':ic('pause')+'멈추기'},
   code:()=>pop('<h3>학습 코드</h3>'+invite(),'codeBox'),
   copy:async()=>{const url=location.origin+'/?code='+live.session.code;try{await navigator.clipboard.writeText(url);if(modal.open)$('dialog [data-act="copy"]').textContent='복사 완료';else say('참여 링크를 복사했어요.')}catch{prompt('이 주소를 복사하세요.',url)}},
-  follow:()=>{following=!following;if(following){if(classStep>=8)following=false;go(classStep,false)}else{slitLab?.detach();updateHeader()}say(following?'선생님과 함께 진행해요.':'이제 각자 이동할 수 있어요.')},
+  follow:()=>{following=!following;if(following){if(classStep>=8)following=false;go(classStep,false)}else{currentLab?.detach();updateHeader()}say(following?'선생님과 함께 진행해요.':'이제 각자 이동할 수 있어요.')},
   full:()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen(),
   again:()=>{answers=[];number=0;quiz()},
   question:()=>{number++;$('#stage').scrollTop=0;quiz()}

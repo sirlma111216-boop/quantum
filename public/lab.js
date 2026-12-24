@@ -1,3 +1,4 @@
+import {sampleStream,initialLab,changeLab} from './lab-session.js'
 import {mountTunnel} from './tunnel.js'
 import {mountSlits} from './slits.js'
 const label=(x,y,text,color='#e5efff',size=18)=>'<text x="'+x+'" y="'+y+'" text-anchor="middle" fill="'+color+'" font-size="'+size+'" font-weight="700">'+text+'</text>'
@@ -5,9 +6,9 @@ const circle=(x,y,r,c,extra='')=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="
 const line=(x,y,X,Y,c='#4e689c',w=2)=>'<path d="M'+x+' '+y+' L'+X+' '+Y+'" stroke="'+c+'" stroke-width="'+w+'"/>'
 const button=(id,t)=>'<button class="labBtn" data-lab="'+id+'">'+t+'</button>'
 const gold='#ffdb64',blue='#56edff',rose='#ff9ac9'
-const bell=()=>Math.sqrt(-2*Math.log(Math.random()||1))*Math.cos(2*Math.PI*Math.random())
+const bell=random=>Math.sqrt(-2*Math.log(random()||1))*Math.cos(2*Math.PI*random())
 const bound=(v,a,b)=>Math.max(a,Math.min(v,b))
-export function mountLab(step,el,session){
+export function mountLab(step,el,session={}){
  if(step===7)return mountSlits(el,session)
  const svg=(body)=>'<svg class="viz" viewBox="0 0 516 265" role="img" aria-label="조작 결과 그림">'+body+'</svg>'
  if(step===0){
@@ -25,10 +26,51 @@ export function mountLab(step,el,session){
  ]
  const [title,actions,note]=bases[step]
  el.innerHTML='<div class="labTop"><i></i>'+title+'</div><div class="draw"></div><div class="labActions">'+actions+'</div><small>'+note+'</small><div class="sr" role="status"></div>'
- if(step===6)return mountTunnel(el)
- let count=step===1?1:0,shift=0,points=[],pairs=[]
+ const lab=step===6?mountTunnel(el,session):mountSimple(step,el,svg,session)
+ const controls=el.querySelector('.labActions')
+ const hint=document.createElement('small')
+ hint.textContent='직접 실험하려면 화면 위의 ‘선생님과 함께’를 눌러 주세요.'
+ hint.hidden=true
+ el.append(hint)
+ return {
+  sync(state){
+   lab.sync(state)
+   if(session.send)return
+   const first=hint.hidden
+   el.classList.add('watching')
+   hint.hidden=false
+   controls.inert=true
+   if(first||step===6){
+    const diagram=el.querySelector('.draw')
+    const bounds=diagram.getBoundingClientRect(),stage=el.closest('#stage').getBoundingClientRect()
+    if(bounds.bottom>stage.bottom||bounds.top<stage.top)diagram.scrollIntoView({block:'center'})
+   }
+  },
+  detach(){
+   el.classList.remove('watching')
+   controls.inert=false
+   hint.hidden=true
+   lab.detach?.()
+  }
+ }
+}
+
+function mountSimple(step,el,svg,session){
+ let state=initialLab(step)
+ const slider=el.querySelector('input')
+
  const btn=id=>el.querySelector('[data-lab="'+id+'"]')
  function render(){
+  const {count,shift,seed}=state
+  const random=sampleStream(seed),points=[]
+  if(step===2){
+   for(let i=0;i<count;i++)points.push([bound(258+bell(random)*62,40,475),bound(115+bell(random)*29,37,195)])
+  }else if(step===3){
+   for(let i=0;i<count;i++){
+    const r=random()**.65*86,a=random()*6.283
+    points.push([r*Math.cos(a),r*Math.sin(a)])
+   }
+  }else if(step===4)slider.value=shift
   let body='',summary=''
   if(step===1){
    for(let i=0;i<6;i++){
@@ -74,15 +116,17 @@ export function mountLab(step,el,session){
    summary=shift===50?'두 물결이 서로 지워졌어!':shift===0||shift===100?'봉우리가 만나 더 높아졌어!':'막대를 가운데로 옮겨 봐.'
   }
   if(step===5){
+   const pairs=[]
+   for(let i=Math.max(0,count-10);i<count;i++)pairs.push(sampleStream(seed+i)()>.5)
    const last=pairs.at(-1),color=last===undefined?'#5470a4':last?blue:gold
    body+=line(142,102,374,102)+label(258,82,'같은 방식',blue,16)
    for(const x of [142,374]){
     body+=label(x,32,x===142?'나의 측정':'친구의 측정')
     body+=circle(x,103,50,color+'33','stroke="'+color+'"')+circle(x,103,37,color)+label(x,111,last===undefined?'?':last?'파랑':'노랑','#0e2342',21)
    }
-   summary=pairs.length?'새 쌍 '+pairs.length+'개 중 '+pairs.length+'개가 일치했어.':'어떤 색이 나올지 예상해 봐.'
+   summary=count?'새 쌍 '+count+'개 중 '+count+'개가 일치했어.':'어떤 색이 나올지 예상해 봐.'
    body+=label(258,201,summary)
-   pairs.slice(-10).forEach((p,i)=>{for(const j of [0,1])body+=circle(72+i*41+j*13,238,6,p?blue:gold)})
+   pairs.forEach((p,i)=>{for(const j of [0,1])body+=circle(72+i*41+j*13,238,6,p?blue:gold)})
   }
   el.querySelector('.draw').innerHTML=svg(body)
   el.querySelector('[role="status"]').textContent=summary
@@ -91,16 +135,40 @@ export function mountLab(step,el,session){
  el.onclick=e=>{
   const action=e.target.closest('[data-lab]')?.dataset.lab
   if(!action)return
-  if(action==='clear'){count=0;points=[];pairs=[]}
-  else if(step===1)count++
-  else if(step===2){
-   const n=action==='many'?100:1
-   for(let i=0;i<n&&points.length<2000;i++)points.push([bound(258+bell()*62,40,475),bound(115+bell()*29,37,195)])
-  }else if(step===3){
-   for(let i=0;i<5;i++){const r=Math.random()**.65*86,a=Math.random()*6.283;points.push([r*Math.cos(a),r*Math.sin(a)])}
-  }else if(step===5)pairs.push(Math.random()>.5)
+  if(session.send)return session.send(action)
+  state=changeLab(step,state,action)||state
   render()
  }
- el.oninput=e=>{shift=Number(e.target.value);render()}
+ // Preview each movement locally, send the latest value at most every
+ // 80 ms while dragging, and send the final position on release.
+ let timer=null,lastSent=null,pending=false
+ function publish(){
+  clearTimeout(timer)
+  timer=null
+  if(el.isConnected&&lastSent!==state.shift&&session.send('shift',state.shift)){
+   lastSent=state.shift
+   pending=true
+  }
+ }
+ if(slider){
+  slider.oninput=()=>{
+   state={shift:Number(slider.value)}
+   render()
+   if(session.send&&timer===null)timer=setTimeout(publish,80)
+  }
+  if(session.send)slider.onchange=publish
+ }
  render()
+ return {
+  sync(next){
+   // Avoid snapping a teacher's slider back on delayed echoes.
+   if(slider&&session.send){
+    if(next.shift===lastSent)pending=false
+    if(timer!==null||pending)return
+    lastSent=next.shift
+   }
+   state=next
+   render()
+  }
+ }
 }

@@ -1,35 +1,20 @@
 const cyan='#56edff', gold='#ffdb64'
-const rows=10, total=100, speed=.21
-const startX=column=>162-column*14
-const lane=row=>62+row*13.4
-const fade=160
+import {makeTrial,rows,total,speed,startX,lane,fade} from './tunnel-model.js'
+import {sampleStream,changeLab,initialLab} from './lab-session.js'
+import {experimentTime} from './slit-session.js'
+export {makeTrial}
 
-// Distances and times are display units. Each electron has one sampled outcome.
-export function makeTrial(thick,random=Math.random){
- const left=thick?201:240, right=516-left
- const reflected=Array(rows).fill(0),passed=Array(rows).fill(0)
- const particles=Array.from({length:total},(_,i)=>{
-  const row=i%rows,column=Math.floor(i/rows),x=startX(column)
-  const pass=random() < (thick ? 0.035 : 0.30)
-  const begin=column*247+random()*125
-  const hit=begin+(left-5-x)/speed
-  const exit=hit+fade
-  const from=pass?right+5:left-5
-  const to=pass?480-14*passed[row]++:36+14*reflected[row]++
-  return {row,x,pass,begin,hit,exit,from,to,end:exit+Math.abs(to-from)/speed}
- })
- return {left,right,particles,duration:Math.max(...particles.map(p=>p.end))}
-}
-
-export function mountTunnel(el){
+export function mountTunnel(el,session={}){
  const draw=el.querySelector('.draw'),status=el.querySelector('[role="status"]')
  const button=id=>el.querySelector('[data-lab="'+id+'"]')
  const send=button('many')
- let thick=false,frame=0,trial=null,paused=false,elapsed=0,started=0
+ const reduced=matchMedia('(prefers-reduced-motion: reduce)')
+ let state=initialLab(6),shared=false,thick=false,frame=0,trial=null
+ const now=()=>shared?session.now():performance.now()
  let dots,flashes,summary,returned,transmitted,progress
  function prepare(){
   cancelAnimationFrame(frame)
-  trial=null;paused=false;elapsed=0
+  trial=null
   button('thin').setAttribute('aria-pressed',!thick)
   button('thick').setAttribute('aria-pressed',thick)
   send.textContent='100개 보내기'
@@ -109,34 +94,46 @@ export function mountTunnel(el){
   progress.setAttribute('stroke-dashoffset',100-back-pass)
   summary.textContent=t>=trial.duration?'100개 중 '+pass+'개 통과':back+pass?'결과 확인　'+(back+pass)+' / 100':'전자가 장벽으로 이동 중'
  }
- function tick(now){
-  if(!el.isConnected||!trial||paused)return
-  elapsed=Math.max(0,now-started)
-  paint(elapsed)
-  if(elapsed<trial.duration){frame=requestAnimationFrame(tick);return}
-  send.textContent='100개 다시 보내기'
-  status.textContent=returned.textContent+', '+transmitted.textContent
-  trial=null
- }
- function run(){
-  if(!trial){
-   prepare()
-   trial=makeTrial(thick)
-   status.textContent='전자 100개를 보내는 중'
-   if(matchMedia('(prefers-reduced-motion: reduce)').matches)elapsed=trial.duration+1
-  }else if(!paused){
-   paused=true;cancelAnimationFrame(frame)
+ function tick(){
+  if(!el.isConnected||!trial)return
+  const elapsed=experimentTime(state,now())
+  if(!reduced.matches||elapsed>=trial.duration||state.paused)paint(elapsed)
+  if(elapsed>=trial.duration){
+   send.textContent='100개 다시 보내기'
+   status.textContent=returned.textContent+', '+transmitted.textContent
+   trial=null
+  }else if(state.paused){
    send.textContent='계속하기'
    status.textContent='일시 정지, '+returned.textContent+', '+transmitted.textContent
-   return
-  }
-  paused=false
-  send.textContent='일시 정지'
-  started=performance.now()-elapsed
-  tick(performance.now())
+  }else frame=requestAnimationFrame(tick)
  }
- button('thin').onclick=()=>{thick=false;prepare()}
- button('thick').onclick=()=>{thick=true;prepare()}
- send.onclick=run
+ function apply(next,live){
+  state=next
+  shared=live
+  thick=state.thick
+  prepare()
+  if(state.seed===null)return
+  trial=makeTrial(thick,sampleStream(state.seed))
+  if(!shared&&reduced.matches)state={...state,elapsed:trial.duration}
+  status.textContent='전자 100개를 보내는 중'
+  send.textContent='일시 정지'
+  tick()
+ }
+ function dispatch(action){
+  if(session.send)return session.send(action)
+  if(shared)return
+  const next=changeLab(6,state,action,null,now(),0)
+  if(next)apply(next,false)
+ }
+ button('thin').onclick=()=>dispatch('thin')
+ button('thick').onclick=()=>dispatch('thick')
+ send.onclick=()=>dispatch(trial?(state.paused?'resume':'pause'):'many')
  prepare()
+ return {
+  sync(next){apply(next,true)},
+  detach(){
+   if(shared&&state.seed!==null)state={...state,elapsed:experimentTime(state,now()),start:performance.now()}
+   shared=false
+  }
+ }
 }

@@ -85,6 +85,8 @@ footer span{color:#c8daf5}
 .lab{display:grid;gap:1.1em;justify-items:center;min-width:0;text-align:center}
 .labTop{display:flex;align-items:center;gap:.7em;font-size:1.25em;font-weight:900}
 .labTop i{width:9px;height:9px;background:#54f5ff;box-shadow:0 0 10px #2dfff4;border-radius:50%}
+.lab.watching .labTop:after{content:'교사 시범';font-size:.75em;color:#9ff7ff;background:#133c62;border:1px solid #3778a1;border-radius:20px;padding:2px .65em;white-space:nowrap}
+.labActions[inert] button{opacity:.68;cursor:default}
 .draw,.viz,.illustration,.labActions{width:100%;display:block}
 .viz{background:#081435aa;border-radius:16px}
 .labActions{display:flex;gap:.7em;justify-content:center;flex-wrap:wrap}

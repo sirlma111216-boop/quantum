@@ -1,5 +1,6 @@
 import { DurableObject } from 'cloudflare:workers'
 import {changeExperiment} from '../public/slit-session.js'
+import {changeLab} from '../public/lab-session.js'
 const ttl=8*3600*1000
 const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const key=()=>Array.from(crypto.getRandomValues(new Uint8Array(6)),i=>alphabet[i%32]).join('')
@@ -61,11 +62,19 @@ export class Lesson extends DurableObject {
    const host=v.token===s.token
    if(v.token&&!host)return ws.close(4003,'invalid teacher')
    ws.serializeAttachment({id:v.id,host})
-   send(ws,{type:'state',host,step:s.step,rev:s.rev,notes:s.notes,until:s.until,slits:s.slits,now:Date.now()})
+   send(ws,{type:'state',host,step:s.step,rev:s.rev,notes:s.notes,until:s.until,slits:s.slits,lab:s.lab,now:Date.now()})
    this.presence()
    return
   }
   if(v.type==='ping')return send(ws,{type:'pong',now:Date.now()})
+  if(v.type==='lab'&&actor.host&&s.step===v.step&&s.step>=1&&s.step<=6){
+   const next=changeLab(s.step,s.lab,v.action,v.value,Date.now())
+   if(!next)return
+   s.lab=next
+   await this.db.put('class',s)
+   this.broadcast({type:'lab',rev:s.rev,lab:next,action:v.action})
+   return
+  }
   if(v.type==='slits'&&actor.host&&s.step===7){
    const next=changeExperiment(s.slits,v.action,Date.now())
    if(!next)return
@@ -75,7 +84,7 @@ export class Lesson extends DurableObject {
    return
   }
   if(v.type==='step'&&actor.host&&Number.isInteger(v.step)&&v.step>=0&&v.step<=10){
-   s.slits=null
+   s.slits=null;s.lab=null
    s.step=v.step;s.rev++;await this.db.put('class',s)
    this.broadcast({type:'step',step:s.step,rev:s.rev});return
   }

@@ -44,6 +44,25 @@ test('teacher controls, late join, note delivery, moderation and end', {timeout:
   assert.equal((await event).step,4)
   const [late,info]=await connect(code)
   clients.push(late);assert.equal(info.step,4)
+  const wave=wait(student,'lab')
+  send(host,{type:'lab',step:4,action:'shift',value:50})
+  assert.deepEqual((await wave).lab,{shift:50})
+  const transition=wait(student,'step')
+  send(host,{type:'step',step:6})
+  await transition
+  const tunnel=wait(student,'lab')
+  send(host,{type:'lab',step:6,action:'many'})
+  const running=(await tunnel).lab
+  assert.equal(running.thick,false)
+  send(student,{type:'lab',step:6,action:'thick'})
+  const pong=wait(student,'pong')
+  send(student,{type:'ping'});await pong
+  const [watcher,tunnelInfo]=await connect(code)
+  clients.push(watcher)
+  assert.deepEqual(tunnelInfo.lab,running)
+  const pause=wait(watcher,'lab')
+  send(host,{type:'lab',step:6,action:'pause'})
+  assert.equal((await pause).lab.paused,true)
   const moving=wait(student,'step')
   send(host,{type:'step',step:7})
   await moving
@@ -56,6 +75,7 @@ test('teacher controls, late join, note delivery, moderation and end', {timeout:
   send(student,{type:'ping'});await barrier
   const [newcomer,snapshot]=await connect(code)
   clients.push(newcomer)
+  assert.equal(snapshot.lab,null)
   assert.deepEqual(snapshot.slits,launch.slits)
   const stopped=wait(newcomer,'slits')
   send(host,{type:'slits',action:'pause'})
