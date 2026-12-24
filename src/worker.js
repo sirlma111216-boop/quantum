@@ -1,6 +1,7 @@
 import { DurableObject } from 'cloudflare:workers'
 import {changeExperiment} from '../public/slit-session.js'
 import {changeLab} from '../public/lab-session.js'
+import {newQuiz,quizView,controlQuiz,castVote} from './quiz.js'
 const ttl=8*3600*1000
 const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const key=()=>Array.from(crypto.getRandomValues(new Uint8Array(6)),i=>alphabet[i%32]).join('')
@@ -46,6 +47,14 @@ export class Lesson extends DurableObject {
  }
  members(){return this.ctx.getWebSockets().filter(w=>w.readyState===1&&w.deserializeAttachment()?.id)}
  broadcast(value){for(const w of this.members())send(w,value)}
+ quizUpdate(type,voter){
+  const {quiz,rev}=this.state
+  for(const w of this.members()){
+   const member=w.deserializeAttachment()
+   if(voter&&!member.host&&member.id!==voter)continue
+   send(w,{type,step:10,rev,quiz:quizView(quiz,member)})
+  }
+ }
  presence(){
   const list=this.members().map(w=>w.deserializeAttachment())
   this.broadcast({type:'presence',count:new Set(list.filter(x=>!x.host).map(x=>x.id)).size,teacher:list.some(x=>x.host)})
@@ -62,11 +71,26 @@ export class Lesson extends DurableObject {
    const host=v.token===s.token
    if(v.token&&!host)return ws.close(4003,'invalid teacher')
    ws.serializeAttachment({id:v.id,host})
-   send(ws,{type:'state',host,step:s.step,rev:s.rev,notes:s.notes,until:s.until,slits:s.slits,lab:s.lab,now:Date.now()})
+   send(ws,{type:'state',host,step:s.step,rev:s.rev,notes:s.notes,until:s.until,slits:s.slits,lab:s.lab,now:Date.now(),
+    quiz:s.step===10?quizView(s.quiz,{id:v.id,host}):null})
    this.presence()
    return
   }
   if(v.type==='ping')return send(ws,{type:'pong',now:Date.now()})
+  if(v.type==='quiz'||v.type==='vote'){
+   if(s.step!==10||!s.quiz||v.rev!==s.rev||v.version!==s.quiz.version)return
+   if(v.type==='vote'){
+    if(!castVote(s.quiz,actor,v.choice))return
+   }else{
+    if(!actor.host)return
+    const next=controlQuiz(s.quiz,v.action)
+    if(!next)return
+    s.quiz=next
+   }
+   await this.db.put('class',s)
+   this.quizUpdate(v.type,v.type==='vote'?actor.id:null)
+   return
+  }
   if(v.type==='lab'&&actor.host&&s.step===v.step&&s.step>=1&&s.step<=6){
    const next=changeLab(s.step,s.lab,v.action,v.value,Date.now())
    if(!next)return
@@ -85,7 +109,9 @@ export class Lesson extends DurableObject {
   }
   if(v.type==='step'&&actor.host&&Number.isInteger(v.step)&&v.step>=0&&v.step<=10){
    s.slits=null;s.lab=null
+   if(v.step===10)s.quiz??=newQuiz()
    s.step=v.step;s.rev++;await this.db.put('class',s)
+   if(s.step===10)return this.quizUpdate('step')
    this.broadcast({type:'step',step:s.step,rev:s.rev});return
   }
   if(v.type==='end'&&actor.host)return this.alarm()

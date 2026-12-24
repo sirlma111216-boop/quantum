@@ -143,6 +143,35 @@ footer span{color:#c8daf5}
 .options button.rightAnswer{background:#105150;border-color:#67edcc}
 .options button.wrongAnswer{background:#582951;border-color:#ff9bad}
 .why{background:#0b1c41}
+.quiz.hostQuiz{max-width:1050px;padding:clamp(20px,2.1vw,42px);gap:clamp(10px,1.65vh,22px)}
+.pollHead,.pollButtons{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+.pollHead>span{color:#95f6e9;background:#103855;border:1px solid #286180;border-radius:22px;padding:.3em .9em;font-size:.95em}
+.pollButtons{justify-content:flex-end}
+.pollButtons [data-act=quizPrevious]{margin-right:auto}
+.pollChart{display:grid;gap:10px}
+.pollRow{--bar:#64e6ff;display:grid;grid-template-columns:2.1em 1fr auto;align-items:center;gap:.44em .9em;padding:.7em 1em;background:#102456;border:1px solid #37558d;border-radius:14px;font-size:1.1em}
+.pollRow:nth-child(2){--bar:#ffcf6c}
+.pollRow:nth-child(3){--bar:#cdabff}
+.pollRow>b{grid-row:span 2;color:var(--bar);border-radius:10px;border:1px solid currentColor;text-align:center;line-height:2}
+.pollRow strong{color:var(--bar);font-variant-numeric:tabular-nums;white-space:nowrap}
+.pollRow.correct{--bar:#78f8cb;border-color:var(--bar);background:#103e4c}
+.pollTrack{grid-column:2/-1;height:10px;border-radius:10px;background:#060f30;overflow:hidden}
+.pollTrack i{display:block;width:0;height:100%;background:var(--bar);border-radius:inherit;transition:width .28s ease-out}
+.voteNotice{color:var(--sky);min-height:1.6em}
+.pupilQuiz .options button[aria-pressed=true]:not(:disabled){border-color:var(--sky);background:#144781;box-shadow:inset 0 0 0 1px var(--sky)}
+.pupilQuiz button[aria-pressed=true]::after{content:'✓';margin-left:auto;color:#bafcff}
+.classResults .review b,.quiz .why b{color:var(--gold)}
+@media(max-width:600px){
+ .quiz.hostQuiz{padding:14px}
+ .pollHead>span{font-size:12px}
+ .pollRow{font-size:15px;grid-template-columns:1.7em 1fr;gap:5px 9px;padding:10px}
+ .pollRow>b{grid-row:1;line-height:1.7}
+ .pollRow strong{grid-column:2;grid-row:2;font-size:14px}
+ .pollTrack{grid-column:2;grid-row:3;height:8px}
+ .pollButtons{gap:5px}
+ .pollButtons button{font-size:13px;min-height:42px;padding:6px 9px}
+}
+@media(prefers-reduced-motion:reduce){.pollTrack i{transition:none}}
 .finish .mascot{margin:auto}
 .finish .group{justify-content:center}
 .review details{font-size:1em}
