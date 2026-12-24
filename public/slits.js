@@ -1,6 +1,7 @@
 // Coordinates on the detector are shared between the perspective and enlarged views.
 // The curves illustrate probability waves, never a pair of electron trajectories.
-const limit=3000
+import {limit,views,shotTimeline,experimentTime} from './slit-session.js'
+export {shotTimeline}
 const gaussian=random=>Math.sqrt(-2*Math.log(random()||1))*Math.cos(random()*2*Math.PI)
 export function detection(measure,random=Math.random){
  // Sample the sum of two overlapping single-slit envelopes in both modes.
@@ -17,17 +18,17 @@ export function detection(measure,random=Math.random){
  }
  return {x:(x+214)/428,y:random(),side:measure?side:null}
 }
-// Each shot has a distinct departure and arrival. Speed up the playback
-// after the first few electrons without changing the detector distribution.
-export function shotTimeline(size){
- let start=0
- return Array.from({length:size},(_,i)=>{
-  const interval=20+650*.7**i+60*.945**i
-  const end=start+interval*.97
-  const shot={start,end}
-  start+=interval
-  return shot
- })
+// A repeatable sequence for each shot lets late arrivals reconstruct the
+// screens directly, without transmitting or storing thousands of points.
+export function pairedHits(seed,index){
+ let value=(seed+Math.imul(index,0x9e3779b9))>>>0
+ const random=()=>{
+  value=(value+0x6d2b79f5)>>>0
+  let z=Math.imul(value^(value>>>15),1|value)
+  z^=z+Math.imul(z^(z>>>7),61|z)
+  return ((z^(z>>>14))>>>0)/4294967296
+ }
+ return [detection(false,random),detection(true,random)]
 }
 
 function caption(x,n,text){
@@ -119,7 +120,7 @@ function equipment(){
  `
 }
 
-export function mountSlits(el){
+export function mountSlits(el,session={}){
  el.classList.add('slits')
  el.innerHTML=`
   <div class="slitTop">
@@ -171,7 +172,7 @@ export function mountSlits(el){
  const reduced=matchMedia('(prefers-reduced-motion: reduce)')
  const screens=[get('#unmarked'),get('#marked')]
  const front=get('[data-front]')
- const views=['apparatus','zoom','compare']
+ let seed=null
  const readout=get('.slitReadout strong'),progress=get('.slitProgress')
  const beam=get('[data-emission]'),waves=get('[data-waves]')
  const electron=beam.querySelector('g'),streak=beam.querySelector('path')
@@ -189,10 +190,12 @@ export function mountSlits(el){
   report()
   btn('switch').textContent=measure?'경로 측정 끄기':'경로 측정 켜기'
   btn('one').disabled=!!run||count>=limit
-  btn('many').disabled=run?!batch:count>=limit
-  btn('many').textContent=batch?(run.paused?'계속 발사':'일시정지'):Math.min(500,limit-count||500)+'개 추가'
+  const watching=!!run?.shared&&!session.send
+  btn('switch').disabled=btn('clear').disabled=watching
+  btn('many').disabled=watching||(run?!batch:count>=limit)
+  btn('many').textContent=watching?(run.paused?'일시정지 중':'발사 중'):batch?(run.paused?'계속 발사':'일시정지'):Math.min(500,limit-count||500)+'개 추가'
   btn('many').classList.toggle('running',batch)
-  tip.textContent=batch?(run.paused?'잠시 멈췄어요. 지금까지 쌓인 점을 다른 화면에서도 살펴보세요.':
+  tip.textContent=watching?(run.paused?'선생님이 잠시 멈췄어요. 지금까지 쌓인 점을 살펴보세요.':'선생님과 함께 실험 중이에요. 화면을 바꿔도 점은 계속 쌓여요.'):batch?(run.paused?'잠시 멈췄어요. 지금까지 쌓인 점을 다른 화면에서도 살펴보세요.':
     comparison?'두 실험에서 전자를 한 개씩 보내고 있어요. 어느 쪽에서 줄무늬가 나타날까요?':'처음 몇 발은 천천히, 그다음은 빠르게 보여 줘요. 점이 쌓이는 모습을 살펴보세요.'):
     count===limit?'점 3,000개가 쌓였어요. 초기화하면 다시 보낼 수 있어요.':
     comparison?(count<500?'양쪽 모두 한 번에 점 하나가 찍혀요. 500개를 더 보내 보세요.':'양쪽 모두 한 번에 점 하나가 찍혀요. 어느 틈을 지났는지 기록한 오른쪽에서만 간섭무늬가 사라져요.'):
@@ -251,6 +254,7 @@ export function mountSlits(el){
   for(const sensor of sensors)sensor.setAttribute('r',4)
  }
  function reset(){
+  seed=null
   cancelAnimationFrame(frame)
   run=null
   clearFlight()
@@ -280,8 +284,10 @@ export function mountSlits(el){
  }
  function advance(now){
   if(!el.isConnected||!run||run.paused)return
-  // Cap elapsed time so a background tab cannot skip the whole experiment.
-  if(run.last!==null)run.time+=Math.min(55,now-run.last)
+  // Shared playback catches up after a background tab becomes visible.
+  // Independent playback slows down instead of skipping the experiment.
+  if(run.shared)run.time=experimentTime(run.shared,session.now())
+  else if(run.last!==null)run.time+=Math.min(55,now-run.last)
   run.last=now
   const before=run.done
   while(run.done<run.shots.length&&run.shots[run.done].end<=run.time){
@@ -295,10 +301,11 @@ export function mountSlits(el){
    return
   }
   if(before!==run.done)report()
-  if(!reduced.matches)drawFlight()
+  if(!reduced.matches&&run.time>0)drawFlight()
   frame=requestAnimationFrame(advance)
  }
  function start(size){
+  seed=null
   const shots=shotTimeline(size)
   for(const shot of shots)shot.hits=[detection(false),detection(true)]
   if(size===1&&(reduced.matches||view!=='apparatus')){
@@ -317,9 +324,53 @@ export function mountSlits(el){
   else frame=requestAnimationFrame(advance)
   update()
  }
+ function sync(state){
+  const newBatch=run?.shared?.seed!==state.seed||run?.shared?.base!==state.base
+  cancelAnimationFrame(frame)
+  clearFlight()
+  const shots=shotTimeline(state.size)
+  const time=experimentTime(state,session.now())
+  let done=0
+  while(done<shots.length&&shots[done].end<=time)done++
+  const target=state.base+done
+  if(seed!==state.seed||count>target){
+   reset()
+   seed=state.seed
+  }
+  // Reconstruct only missing dots on join, resume or reconnect.
+  while(count<target)record(pairedHits(seed,count),false)
+  run=null
+  if(done<shots.length){
+   for(let i=done;i<shots.length;i++)shots[i].hits=pairedHits(seed,state.base+i)
+   run={shots,done,time,last:null,paused:state.paused,shared:state}
+   if(!reduced.matches&&time>0)drawFlight()
+   if(!run.paused)frame=requestAnimationFrame(advance)
+  }
+  measure=state.measure
+  showMeasurement()
+  setView(state.view)
+  if(newBatch&&run&&!session.send&&state.size>1){
+   const scene=get('.slitScene')
+   const bounds=scene.getBoundingClientRect()
+   const stage=el.closest('#stage').getBoundingClientRect()
+   if(bounds.bottom>stage.bottom||bounds.top<stage.top)scene.scrollIntoView({block:'center'})
+  }
+ }
+ function detach(){
+  // A student leaving follow mode keeps the current image and can
+  // continue independently without sending commands back to the class.
+  if(run?.shared){run.shared=null;run.last=null;update()}
+  seed=null
+ }
  el.onclick=e=>{
   const action=e.target.closest('[data-lab]')?.dataset.lab
+  if(!action)return
+  if(session.send){
+   const command=action==='many'&&run?(run.paused?'resume':'pause'):action
+   return session.send(command)
+  }
   if(views.includes(action))setView(action)
+  else if(run?.shared)return
   else if(action==='switch'){measure=!measure;showMeasurement()}
   else if(action==='clear')reset()
   else if(action==='many'&&run)pause()
@@ -329,4 +380,5 @@ export function mountSlits(el){
   }
  }
  showMeasurement()
+ return {sync,detach}
 }

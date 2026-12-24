@@ -1,4 +1,5 @@
 import { DurableObject } from 'cloudflare:workers'
+import {changeExperiment} from '../public/slit-session.js'
 const ttl=8*3600*1000
 const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const key=()=>Array.from(crypto.getRandomValues(new Uint8Array(6)),i=>alphabet[i%32]).join('')
@@ -60,12 +61,21 @@ export class Lesson extends DurableObject {
    const host=v.token===s.token
    if(v.token&&!host)return ws.close(4003,'invalid teacher')
    ws.serializeAttachment({id:v.id,host})
-   send(ws,{type:'state',host,step:s.step,rev:s.rev,notes:s.notes,until:s.until})
+   send(ws,{type:'state',host,step:s.step,rev:s.rev,notes:s.notes,until:s.until,slits:s.slits,now:Date.now()})
    this.presence()
    return
   }
-  if(v.type==='ping')return send(ws,{type:'pong'})
+  if(v.type==='ping')return send(ws,{type:'pong',now:Date.now()})
+  if(v.type==='slits'&&actor.host&&s.step===7){
+   const next=changeExperiment(s.slits,v.action,Date.now())
+   if(!next)return
+   s.slits=next
+   await this.db.put('class',s)
+   this.broadcast({type:'slits',rev:s.rev,slits:next,action:v.action})
+   return
+  }
   if(v.type==='step'&&actor.host&&Number.isInteger(v.step)&&v.step>=0&&v.step<=10){
+   s.slits=null
    s.step=v.step;s.rev++;await this.db.put('class',s)
    this.broadcast({type:'step',step:s.step,rev:s.rev});return
   }

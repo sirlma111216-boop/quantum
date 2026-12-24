@@ -27,6 +27,10 @@ const mascot='<img class="mascot" src="/game/art/guide.webp" alt="퀀텀">'
 let role='',step=0,live=null,classStep=0,following=true,rev=-1,notes=[],online=0,teacher=false,solo=[],ready=false
 let color=0,nickname='',draft='',paused=false,timer,connecting=false,gameOpen=false
 let number=0,answers=[]
+let experiment=null,slitLab=null
+function syncSlits(){
+ if(step===7&&classStep===7&&experiment&&(role==='teacher'||following))slitLab?.sync(experiment)
+}
 function say(t){
  $('#toast').textContent=t;$('#toast').classList.add('show')
  clearTimeout(timer);timer=setTimeout(()=>$('#toast').classList.remove('show'),3400)
@@ -38,6 +42,7 @@ function pop(body,cls=''){
  if(!modal.open)modal.showModal()
 }
 function reset(){
+ experiment=null;slitLab=null
  notes=[];solo=[];color=0;nickname='';draft='';paused=false;answers=[];number=0
  step=0;classStep=0;rev=-1;following=true;ready=false;gameOpen=false;online=0;teacher=false
 }
@@ -83,22 +88,27 @@ function receive(v){
   role=v.host?'teacher':'student';ready=true;connecting=false
   const session=live.session
   if(first){following=session.follow??true;step=session.at??v.step;rev=session.rev??-1}
-  notes=v.notes;classStep=v.step
+  notes=v.notes;classStep=v.step;experiment=v.slits
   if(rev!==v.rev&&(role==='teacher'||following)){step=v.step;if(step>=8)following=false}
   rev=v.rev
   if(first||!$('#stage')||Number($('#stage').dataset.step)!==step)render()
-  else{updateHeader();paintNotes()}
+  else{updateHeader();paintNotes();syncSlits()}
  }else if(v.type==='presence'){
   online=v.count;teacher=v.teacher;updateHeader()
  }else if(v.type==='step'){
   if(v.rev<=rev)return
-  classStep=v.step;rev=v.rev
+  classStep=v.step;rev=v.rev;experiment=null
   if(role==='student'&&following){
    if(v.step>=8)following=false
    close();go(v.step,false)
    if(!following)say('이제 각자 원하는 단계로 이동할 수 있어요.')
   }else if(role==='teacher'&&step!==v.step)go(v.step,false)
   else updateHeader()
+ }else if(v.type==='slits'){
+  if(v.rev!==rev||classStep!==7)return
+  experiment=v.slits
+  if(role==='student'&&following&&step!==7&&v.action==='many')go(7,false)
+  else syncSlits()
  }else if(v.type==='notes'){
   notes=v.notes;paintNotes();if(modal.open&&modal.classList.contains('wall'))allNotes()
  }else if(v.type==='posted'){posted()}
@@ -137,6 +147,7 @@ function go(n,publish=true){
  step=n;gameOpen=false;close();render()
 }
 function render(){
+ slitLab=null
  clearTimeout(timer);$('#toast').classList.remove('show')
  document.body.className='lesson'
  app.innerHTML='<div class="shell"><header><div class="group">'+icon('leave','첫 화면','home')+'<div id="status"></div></div><div class="group">'+btn('movies',ic('film')+'<span>탐구 영상</span>')+icon('resources','수업 안내와 자료','book')+fullscreen+(role==='teacher'?btn('end','수업 종료','exit'):'')+'</div></header>'+
@@ -162,7 +173,13 @@ function concept(){
  $('#stage').innerHTML='<section class="concept"><article><div class="eyeline">'+(step?'탐구 '+step+'　/　'+stages[step]:'오늘의 탐구')+'</div><h2>'+title+'</h2><p>'+a+'</p><p>'+b+'</p>'+
  '<div class="ask">'+mascot+'<div>'+q+'</div></div></article>'+
  (lobby?invite():'<aside class="lab '+(!step?'poster':'')+'"></aside>')+'</section>'
- if(!lobby)mountLab(step,$('.lab'))
+ if(!lobby){
+  slitLab=mountLab(step,$('.lab'),{
+   send:role==='teacher'?action=>transmit({type:'slits',action}):null,
+   now:()=>live.now()
+  })
+  syncSlits()
+ }
 }
 function game(){
  $('#stage').innerHTML='<section class="gameCard"><div><div class="eyeline">두 개의 문, 이중슬릿의 비밀</div><h2>퀀텀의<br><em>양자 대모험</em></h2><p>두 대포로 성문을 겨냥하고, 경로를 측정할 때와 측정하지 않을 때의 무늬를 비교해 봐.</p>'+btn('play',ic('play')+'웹게임 시작','gold')+btn('go9','VR로 체험했어요 · 소감 쓰기','soft')+'</div></section>'
@@ -280,7 +297,7 @@ function act(a){
   pause:()=>{paused=!paused;$('.board').classList.toggle('paused',paused);$('[data-act="pause"]').innerHTML=paused?ic('play')+'움직이기':ic('pause')+'멈추기'},
   code:()=>pop('<h3>학습 코드</h3>'+invite(),'codeBox'),
   copy:async()=>{const url=location.origin+'/?code='+live.session.code;try{await navigator.clipboard.writeText(url);if(modal.open)$('dialog [data-act="copy"]').textContent='복사 완료';else say('참여 링크를 복사했어요.')}catch{prompt('이 주소를 복사하세요.',url)}},
-  follow:()=>{following=!following;if(following){if(classStep>=8)following=false;go(classStep,false)}else updateHeader();say(following?'다음 단계부터 선생님을 따라가요.':'이제 각자 이동할 수 있어요.')},
+  follow:()=>{following=!following;if(following){if(classStep>=8)following=false;go(classStep,false)}else{slitLab?.detach();updateHeader()}say(following?'선생님과 함께 진행해요.':'이제 각자 이동할 수 있어요.')},
   full:()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen(),
   again:()=>{answers=[];number=0;quiz()},
   question:()=>{number++;$('#stage').scrollTop=0;quiz()}

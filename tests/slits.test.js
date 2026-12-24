@@ -1,6 +1,27 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {detection,shotTimeline} from '../public/slits.js'
+import {detection,shotTimeline,pairedHits} from '../public/slits.js'
+import {changeExperiment,experimentTime} from '../public/slit-session.js'
+
+test('shared playback uses server time, replayable dots and a bounded count',()=>{
+ const first=changeExperiment(null,'many',100)
+ assert.equal(first.size,500)
+ assert.equal(experimentTime(first,200),0)
+ assert.equal(experimentTime(first,1300),1000)
+ assert.equal(changeExperiment(first,'many',1300),null)
+ const paused=changeExperiment(first,'pause',1300)
+ assert.equal(experimentTime(paused,18700),1000)
+ const resumed=changeExperiment(paused,'resume',18800)
+ assert.equal(experimentTime(resumed,19400),1400)
+ let next=changeExperiment(resumed,'one',40000)
+ assert.equal(next.base,500)
+ assert.deepEqual(pairedHits(next.seed,389),pairedHits(first.seed,389))
+ for(let i=0;i<5;i++)next=changeExperiment(next,'many',60000+20000*i)
+ assert.equal(next.size,499)
+ assert.equal(next.size+next.base,3000)
+ assert.equal(changeExperiment(next,'many',170000),null)
+ assert.equal(changeExperiment(next,'clear',170000).size,0)
+})
 
 test('the first few arrivals are slow, then each electron arrives in order',()=>{
  const shots=shotTimeline(500)

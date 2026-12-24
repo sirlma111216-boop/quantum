@@ -5,18 +5,33 @@ export class Channel{
  constructor(session,update){
   this.session=session;this.update=update;this.open()
  }
+ now(){return performance.now()+this.offset}
  open(){
   if(this.done)return
   const {code,id,token}=this.session
   const ws=this.ws=new WebSocket((location.protocol==='https:'?'wss:':'ws:')+'//'+location.host+'/api/room/'+code)
   const timer=setTimeout(()=>{if(this.ws===ws&&!this.ready)ws.close()},12000)
+  let sent,best=Infinity
   ws.onmessage=e=>{
    if(this.ws!==ws||this.done)return
    const data=JSON.parse(e.data)
-   if(data.type==='hello')return ws.send(JSON.stringify({type:'join',id,token}))
+   if(data.type==='hello'){
+    sent=performance.now()
+    return ws.send(JSON.stringify({type:'join',id,token}))
+   }
+   // Estimate room time independently of each device's wall clock.
+   if((data.type==='state'||data.type==='pong')&&Number.isFinite(data.now)){
+    const rtt=performance.now()-sent
+    if(rtt<best){
+     this.offset=data.now-sent-rtt/2
+     best=rtt
+    }
+   }
    if(data.type==='state'){
     clearTimeout(timer);this.ready=true;save(this.session)
-    this.heartbeat=setInterval(()=>this.send({type:'ping'}),30000)
+    const ping=()=>{sent=performance.now();this.send({type:'ping'})}
+    ping()
+    this.heartbeat=setInterval(ping,30000)
    }
    this.update(data)
   }

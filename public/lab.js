@@ -7,8 +7,8 @@ const button=(id,t)=>'<button class="labBtn" data-lab="'+id+'">'+t+'</button>'
 const gold='#ffdb64',blue='#56edff',rose='#ff9ac9'
 const bell=()=>Math.sqrt(-2*Math.log(Math.random()||1))*Math.cos(2*Math.PI*Math.random())
 const bound=(v,a,b)=>Math.max(a,Math.min(v,b))
-export function mountLab(step,el){
- if(step===7)return mountSlits(el)
+export function mountLab(step,el,session){
+ if(step===7)return mountSlits(el,session)
  const svg=(body)=>'<svg class="viz" viewBox="0 0 516 265" role="img" aria-label="조작 결과 그림">'+body+'</svg>'
  if(step===0){
   el.innerHTML='<img class="illustration" src="light.png" alt="전등에서 오는 빛을 살펴보는 퀀텀">'

@@ -44,6 +44,22 @@ test('teacher controls, late join, note delivery, moderation and end', {timeout:
   assert.equal((await event).step,4)
   const [late,info]=await connect(code)
   clients.push(late);assert.equal(info.step,4)
+  const moving=wait(student,'step')
+  send(host,{type:'step',step:7})
+  await moving
+  const started=wait(student,'slits')
+  send(host,{type:'slits',action:'many'})
+  const launch=await started
+  assert.equal(launch.slits.size,500)
+  send(student,{type:'slits',action:'clear'})
+  const barrier=wait(student,'pong')
+  send(student,{type:'ping'});await barrier
+  const [newcomer,snapshot]=await connect(code)
+  clients.push(newcomer)
+  assert.deepEqual(snapshot.slits,launch.slits)
+  const stopped=wait(newcomer,'slits')
+  send(host,{type:'slits',action:'pause'})
+  assert.equal((await stopped).slits.paused,true)
   const seen=wait(host,'notes')
   send(student,{type:'post',text:'화면 연결 확인',color:1})
   const notes=(await seen).notes
