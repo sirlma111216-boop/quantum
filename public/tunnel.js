@@ -84,7 +84,12 @@ export function mountTunnel(el,session={}){
      const length=Math.min(1,(Math.abs(x-p.from)+5)/20)
      tail.setAttribute('transform','scale('+(p.pass?length:-length)+' 1)')
     }
-    if(!moving)dot.setAttribute('data-rest','')
+    if(!moving){
+     // Joining after a particle stopped must yield the same SVG as
+     // watching the full flight, including the now hidden trail.
+     tail.removeAttribute('transform')
+     dot.setAttribute('data-rest','')
+    }
    }
    dot.setAttribute('transform','translate('+x.toFixed(2)+' '+y.toFixed(2)+')')
   })
