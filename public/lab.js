@@ -1,3 +1,4 @@
+import {mountTunnel} from './tunnel.js'
 const label=(x,y,text,color='#e5efff',size=18)=>'<text x="'+x+'" y="'+y+'" text-anchor="middle" fill="'+color+'" font-size="'+size+'" font-weight="700">'+text+'</text>'
 const circle=(x,y,r,c,extra='')=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+c+'" '+extra+'/>'
 const line=(x,y,X,Y,c='#4e689c',w=2)=>'<path d="M'+x+' '+y+' L'+X+' '+Y+'" stroke="'+c+'" stroke-width="'+w+'"/>'
@@ -30,12 +31,13 @@ export function mountLab(step,el){
   ['공과 전자의 도착점',button('many','각각 5번 보내기')+button('clear','초기화'),'공은 공기와 바람의 영향을 무시한 모형이에요.'],
   ['물결 합치기','<label class="slider">두 번째 물결 이동<input type="range" min="0" max="100" value="0" aria-label="두 번째 물결 이동"></label>','물결은 양자의 간섭을 이해하기 위한 비유예요.'],
   ['얽힌 입자 한 쌍',button('one','새 쌍 측정하기')+button('clear','초기화'),'같은 색이 나온 기록만으로 얽힘을 증명할 수는 없어요.'],
-  ['장벽 통과 실험',button('thin','얇게')+button('thick','두껍게')+button('many','100개 보내기'),'두께에 따른 차이를 보여 주기 위한 예시 확률이에요.'],
+  ['장벽 통과 실험',button('thin','얇게')+button('thick','두껍게')+button('many','100개 보내기'),'입자의 움직임과 통과 확률은 이해를 돕기 위한 모형이에요.'],
   ['경로 정보와 간섭',button('switch','경로 측정 켜기')+button('many','점 500개 추가')+button('clear','초기화'),'측정을 바꾸면 새 실험을 시작해요.']
  ]
  const [title,actions,note]=bases[step]
  el.innerHTML='<div class="labTop"><i></i>'+title+'</div><div class="draw"></div><div class="labActions">'+actions+'</div><small>'+note+'</small><div class="sr" role="status"></div>'
- let count=step===1?1:step===7?500:0,shift=0,measure=false,thick=false,pass=null,points=[],pairs=[]
+ if(step===6)return mountTunnel(el)
+ let count=step===1?1:step===7?500:0,shift=0,measure=false,points=[],pairs=[]
  const btn=id=>el.querySelector('[data-lab="'+id+'"]')
  function render(){
   let body='',summary=''
@@ -93,15 +95,6 @@ export function mountLab(step,el){
    body+=label(258,201,summary)
    pairs.slice(-10).forEach((p,i)=>{for(const j of [0,1])body+=circle(72+i*41+j*13,238,6,p?blue:gold)})
   }
-  if(step===6){
-   const w=thick?114:36
-   body+='<rect x="'+(258-w/2)+'" y="48" width="'+w+'" height="150" fill="#8559c2" stroke="#c498ff" rx="5"/>'
-   body+=label(258,30,thick?'두꺼운 장벽':'얇은 장벽',rose)+line(17,199,499,199)
-   for(let i=0;i<100;i++)body+=circle(i<(pass||0)?351+i%10*14:36+i%10*14,181-Math.floor(i/10)*13,4,i<(pass||0)?gold:blue)
-   summary=pass===null?'전자 100개 준비':'100개 중 '+pass+'개 통과'
-   body+=label(258,241,summary,gold)
-   btn('thin').setAttribute('aria-pressed',!thick);btn('thick').setAttribute('aria-pressed',thick)
-  }
   if(step===7){
    body=screen(count,measure,points);summary='경로 측정 '+(measure?'켜짐':'꺼짐')+' · '+count+'개'
    btn('switch').textContent='경로 측정 '+(measure?'끄기':'켜기');btn('many').disabled=count>=3000
@@ -121,10 +114,7 @@ export function mountLab(step,el){
   }else if(step===3){
    for(let i=0;i<5;i++){const r=Math.random()**.65*86,a=Math.random()*6.283;points.push([r*Math.cos(a),r*Math.sin(a)])}
   }else if(step===5)pairs.push(Math.random()>.5)
-  else if(step===6){
-   if(action==='many')pass=Array.from({length:100},()=>Math.random()<(thick?.035:.3)).filter(Boolean).length
-   else{thick=action==='thick';pass=null}
-  }else if(step===7){
+  else if(step===7){
    if(action==='switch'){measure=!measure;count=500;points=[]}else count+=500
   }
   render()
