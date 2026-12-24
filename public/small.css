@@ -1,0 +1,164 @@
+@media (min-width:1600px){.shell header,nav{padding-block:1.15vh}.lab{gap:1.4em}}
+@media (max-height:800px) and (min-width:901px){
+ .concept{gap:4%}.lab{padding:16px;gap:12px}.poster{padding:0}
+ .concept article{gap:13px}.concept p{font-size:clamp(16px,1.35vw,22px)}
+ .concept h2{font-size:clamp(25px,2.45vw,40px)}
+ #stage{padding-block:16px}.memo{gap:10px}
+ nav{padding-block:8px}nav button{padding-block:5px}
+ footer{padding-block:9px 12px}
+ .quiz{padding:24px;gap:15px}
+}
+@media(max-width:1060px){
+ :root{--pad:22px}
+ .concept{gap:3%}.concept article{gap:12px}
+ nav button{min-width:74px}
+ .home .intro{width:43vw}
+ .hero{padding-left:3vw}
+ .gameCard>div{width:48%}
+ .board{gap:12px}
+ .people{font-size:.85em}
+ .labBtn{font-size:.94em;padding:8px 13px}
+ .labActions{gap:8px}
+ .sticky{font-size:15px}
+}
+@media(max-width:900px){
+ :root{--pad:16px}
+ .icon{min-height:40px;width:40px}
+ .shell header .soft span{display:none}
+ .shell header .soft{min-height:40px;width:40px;padding:0}
+ .shell header .soft svg{font-size:17px}
+ .tag{display:none}
+ .shell header .group,#status{gap:7px}
+ .concept{grid-template-columns:1fr;gap:20px;max-width:640px}
+ .concept article{gap:15px}
+ .concept p{font-size:17px;line-height:1.6}
+ .ask{padding:12px 16px}
+ .lab{padding:15px;gap:10px}
+ .poster{padding:0}
+ .lab .viz{max-height:29vh}
+ .gameCard{min-height:63vh}
+ .stream{height:54vh}
+ .sticky{padding:13px;min-height:110px}
+ .memo{padding:15px;gap:12px}
+ .memo .group button{padding:.55em .85em}
+ .swatch{width:25px}
+}
+@media(max-aspect-ratio:1/1){
+ .home{background:#0c1652}
+ .home #app{background:linear-gradient(transparent 24dvh,#111654 51dvh,#101849 83%),url(/game/art/title.png) 83% top/auto 52dvh no-repeat}
+ .home header{top:0;background:linear-gradient(#05083470,transparent);padding-top:max(15px,env(safe-area-inset-top))}
+ .hero{align-items:flex-start;justify-content:center;padding:34dvh 0 3dvh}
+ .hero .intro{width:min(94vw,525px);gap:clamp(12px,2vh,20px)}
+ .kicker{display:none}
+ h1{font-size:min(11vw,6.8dvh);margin-bottom:.45em}
+ .door button{font-size:clamp(14px,3.75vw,18px)}
+ .brand{font-size:14px}
+ #join{background:#101f59ed}
+ .gameCard{background:linear-gradient(transparent 16%,#0c163c 58%),url(/game/art/title.png) 79% top/auto 52% no-repeat,#0c163c;padding:0 6% 5%;display:block}
+ .gameCard>div{padding-top:clamp(160px,29vh,420px);width:100%;justify-items:center;text-align:center}
+ .gameCard h2 br{display:none}
+ .gameCard h2 em:before{content:' '}
+ .gameCard h2{font-size:clamp(30px,6.3vw,54px)}
+}
+@media(max-width:730px){
+ .board{display:grid;grid-template-columns:1fr 1fr;gap:15px}
+ .memo{grid-row:1;grid-column:1/3}
+ .stream{height:clamp(245px,36vh,400px)}
+ .stream .sticky,.hintPaper{font-size:14px}
+ .memo .paper textarea{min-height:86px}
+ .flow>div{gap:10px;padding-bottom:10px}
+ .row .gold{min-width:84px}
+ .lesson header .soft,.shell header .icon{min-height:36px;width:36px;font-size:16px}
+ .lesson header{padding:9px 10px}
+ .shell header .exit{min-height:36px;padding:.38em .68em;font-size:13px}
+ .shell header .group,.shell #status{gap:5px}
+ .people{font-size:12px}
+ .attached,.link{padding:5px 8px;font-size:12px}
+ nav{gap:6px;padding:7px 10px;scrollbar-width:none}
+ nav button{padding:4px 5px;min-width:64px;font-size:13px;border-radius:9px}
+ .code{font-size:15px}
+ footer{gap:8px;padding:8px 10px max(12px,env(safe-area-inset-bottom));font-size:14px}
+ footer button{padding:8px 11px!important;min-width:0!important}
+ footer>button:first-child{justify-self:start}
+ footer>button:last-child{justify-self:end}
+ footer span{font-size:13px;white-space:nowrap}
+ .shell header [data-act="full"]{display:none}
+ dialog{padding:22px 16px}
+ .invite{padding:18px;gap:12px}
+ .invite .qr{width:min(185px,50vw)}
+ .options button,.why{font-size:16px}
+ .quiz,.finish{gap:1em;padding:18px}
+ .options button{padding:12px 14px}
+ #stage{padding-block:17px}
+ .lab{padding:12px}
+ .poster{padding:0}
+ .labTop{font-size:16px}
+ .labActions{gap:7px}
+ .labBtn{padding:8px 10px}
+}
+@media(max-width:560px){
+ .home header .soft span,.home header [data-act="full"],.lesson:has(.attached,.link) .people{display:none}
+ .home header .soft{min-height:38px;width:38px;padding:0}
+ .home header .icon{min-height:38px;width:38px}
+ .hero{padding-top:33dvh}
+ .hero .intro{gap:15px}
+ #join{gap:8px;padding:13px}
+ .door,.codeRow{gap:9px}
+ .codeRow .gold{font-size:16px;padding:10px}
+ .codeRow #code{font-size:17px}
+ .home #app{background-position:center,80% top}
+ .door svg{width:1.1em}
+ .memo h2,.quiz h2,.finish h2{font-size:23px}
+ .labBtn{font-size:13px}
+ .shell:has(.attached,.link) header [data-act="resources"]{display:none}
+ .ask{font-size:15px;padding:12px}.mascot{width:42px}
+ .invite{flex-direction:column}
+}
+@media(max-width:390px){
+ .shell header .people{display:none}
+ .door button{font-size:13px}
+ .link,.attached{font-size:11px;padding-inline:5px}
+ .code{font-size:14px}
+ .concept p{font-size:16px}
+ .home #joinHint{font-size:13px}
+ .brand{font-size:12px}
+ .swatch{width:22px}
+ .labActions{gap:5px}
+ .labBtn{padding:7px 9px}
+}
+@media(orientation:landscape) and (max-height:570px){
+ .hero{padding:58px 0 14px 4vw;min-height:100vh}
+ .hero .intro{gap:10px;width:43vw}
+ h1{font-size:10vh;display:flex;gap:.2em;transform:rotate(-3deg)}
+ h1 strong{font-size:1em}
+ h1:after,h1:before,.kicker,.home #join label{display:none}
+ .home header{padding:7px 18px;top:0}
+ .home header .icon,.home header .soft{min-height:34px}
+ .home header .icon{width:34px}
+ .home header .soft{padding:5px 12px;font-size:13px}
+ #join{padding:10px}
+ #code{font-size:15px;padding:7px 12px}
+ .codeRow .gold,.door button{min-height:38px;font-size:13px;padding:6px 8px}
+ #joinHint{font-size:12px}
+ .concept{display:grid;grid-template-columns:1fr 1fr;max-width:none;gap:16px}
+ .concept p,.ask{font-size:14px}
+ .concept h2{font-size:22px}
+ .concept article{gap:8px}
+ .lab .viz{max-height:none}
+ .labBtn{font-size:12px}
+ .lesson header{padding-block:5px}
+ .shell header .icon,.shell header .soft,.shell header .exit{min-height:32px}
+ .shell header .icon{width:32px}
+ .shell nav{padding-block:4px}
+ nav button{display:flex;font-size:12px;min-width:64px;padding:6px 10px}
+ nav small{display:none}
+ .shell footer{padding-block:5px 8px}
+ footer button{min-height:34px!important;padding:2px 12px!important}
+ .invite{flex-direction:column;gap:6px;padding:12px}
+ .invite .qr{width:142px}
+ .gameCard h2{font-size:34px}
+ .gameCard p{font-size:14px}
+ #playFrame>div{padding-block:4px 6px}
+ #playFrame button{min-height:30px;font-size:12px;padding:3px 9px}
+}
+@media(prefers-reduced-motion:reduce){.flow{animation:none}.stream{overflow:auto}*{transition:none!important}}

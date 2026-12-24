@@ -1,0 +1,10 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "quantum-edu-class",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-05-01",
+  "workers_dev": true,
+  "assets": { "directory": "public", "run_worker_first": ["/api/*"] },
+  "durable_objects": { "bindings": [{ "name": "CLASSES", "class_name": "Lesson" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Lesson"] }]
+}

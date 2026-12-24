@@ -1,0 +1,95 @@
+import { DurableObject } from 'cloudflare:workers'
+const ttl=8*3600*1000
+const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+const key=()=>Array.from(crypto.getRandomValues(new Uint8Array(6)),i=>alphabet[i%32]).join('')
+const reply=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store'}})
+export default {
+ async fetch(req,env){
+  const url=new URL(req.url),origin=req.headers.get('Origin')
+  if(origin&&origin!==url.origin)return reply({},403)
+  if(url.pathname==='/api/class'&&req.method==='POST'&&req.headers.get('X-Lesson')==='create'){
+   for(let i=0;i<4;i++){
+    const code=key(),room=env.CLASSES.getByName(code)
+    const token=await room.create()
+    if(token)return reply({code,token})
+   }
+   return reply({},503)
+  }
+  const match=url.pathname.match(/^\/api\/room\/([A-HJ-NP-Z2-9]{6})$/)
+  if(!match||req.headers.get('Upgrade')?.toLowerCase()!=='websocket')return reply({},404)
+  return env.CLASSES.getByName(match[1]).fetch(req)
+ }
+}
+const send=(ws,value)=>{try{ws.send(JSON.stringify(value))}catch{}}
+export class Lesson extends DurableObject {
+ constructor(ctx,env){
+  super(ctx,env)
+  this.db=ctx.storage
+  ctx.blockConcurrencyWhile(async()=>{this.state=await this.db.get('class')})
+ }
+ async create(){
+  if(this.state)return null
+  this.state={token:crypto.randomUUID(),step:0,rev:0,until:Date.now()+ttl,notes:[]}
+  await this.db.put('class',this.state)
+  await this.db.setAlarm(this.state.until)
+  return this.state.token
+ }
+ fetch(){
+  const pair=new WebSocketPair(),server=pair[1]
+  this.ctx.acceptWebSocket(server)
+  if(!this.state||this.state.until<=Date.now())server.close(4004,'expired')
+  else if(this.ctx.getWebSockets().length>120)server.close(4008,'full')
+  else send(server,{type:'hello'})
+  return new Response(null,{status:101,webSocket:pair[0]})
+ }
+ members(){return this.ctx.getWebSockets().filter(w=>w.readyState===1&&w.deserializeAttachment()?.id)}
+ broadcast(value){for(const w of this.members())send(w,value)}
+ presence(){
+  const list=this.members().map(w=>w.deserializeAttachment())
+  this.broadcast({type:'presence',count:new Set(list.filter(x=>!x.host).map(x=>x.id)).size,teacher:list.some(x=>x.host)})
+ }
+ async webSocketMessage(ws,raw){
+  if(!this.state||Date.now()>=this.state.until)return ws.close(4004,'expired')
+  if(typeof raw!=='string'||raw.length>1600)return ws.close(4001,'invalid')
+  let v
+  try{v=JSON.parse(raw)}catch{return}
+  if(!v||typeof v!=='object')return
+  const s=this.state,actor=ws.deserializeAttachment()
+  if(!actor){
+   if(v.type!=='join'||!/^[-a-f0-9]{36}$/.test(v.id))return ws.close(4001,'invalid')
+   const host=v.token===s.token
+   if(v.token&&!host)return ws.close(4003,'invalid teacher')
+   ws.serializeAttachment({id:v.id,host})
+   send(ws,{type:'state',host,step:s.step,rev:s.rev,notes:s.notes,until:s.until})
+   this.presence()
+   return
+  }
+  if(v.type==='ping')return send(ws,{type:'pong'})
+  if(v.type==='step'&&actor.host&&Number.isInteger(v.step)&&v.step>=0&&v.step<=10){
+   s.step=v.step;s.rev++;await this.db.put('class',s)
+   this.broadcast({type:'step',step:s.step,rev:s.rev});return
+  }
+  if(v.type==='end'&&actor.host)return this.alarm()
+  if(v.type==='remove'&&actor.host){
+   s.notes=s.notes.filter(note=>note.id!==v.id)
+  }else if(v.type==='post'){
+   const text=String(v.text||'').trim().slice(0,180)
+   if(!text)return
+   if(Date.now()-(actor.last||0)<3500)return send(ws,{type:'warn',text:'잠시 후에 다시 붙여 주세요.'})
+   ws.serializeAttachment({...actor,last:Date.now()})
+   const name=String(v.name||'').trim().slice(0,10)||'익명'
+   const note={id:crypto.randomUUID(),name,text,color:Math.abs(parseInt(v.color)||0)%5}
+   s.notes=[...s.notes.slice(-99),note]
+   send(ws,{type:'posted'})
+  }else return
+  await this.db.put('class',s)
+  this.broadcast({type:'notes',notes:s.notes})
+ }
+ webSocketClose(){this.presence()}
+ webSocketError(ws){try{ws.close(1011,'error')}catch{}this.presence()}
+ async alarm(){
+  this.state=null
+  for(const w of this.ctx.getWebSockets()){try{w.close(4004,'ended')}catch{}}
+  await this.db.deleteAll()
+ }
+}
